@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>الدليل التفاعلي بالواقع المعزز — SIHOO B100 Pro</title>
+
+  <!-- TensorFlow.js & COCO-SSD للتعرف على الكرسي تلقائياً -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body {
+      margin: 0; min-height: 100dvh; background: #090d16; color: #f8fafc;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+
+    .start-screen {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px; gap: 16px;
+      background: radial-gradient(circle at top, rgba(34, 197, 94, 0.14), transparent 55%), #090d16;
+    }
+    .icon-ring {
+      width: 92px; height: 92px; border-radius: 26px;
+      border: 2px solid #22c55e; background: rgba(34, 197, 94, 0.1);
+      display: grid; place-items: center; font-size: 40px;
+    }
+    h1 { margin: 0; font-size: 24px; font-weight: 800; }
+    .subtitle { margin: 0; max-width: 390px; color: #cbd5e1; line-height: 1.65; font-size: 14.5px; }
+    .btn-primary {
+      margin-top: 6px; width: 100%; max-width: 360px; padding: 15px 20px;
+      border: none; border-radius: 16px; background: #22c55e; color: #052e16;
+      font-size: 17px; font-weight: 800; cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+    .btn-secondary {
+      background: rgba(30, 41, 59, 0.9); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.3);
+      padding: 9px 14px; border-radius: 999px; font-size: 13px; cursor: pointer;
+    }
+
+    .ar-stage {
+      position: relative; flex: 1; display: none; width: 100%; height: 100dvh; background: #000;
+    }
+    .ar-stage.active { display: block; }
+    video { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .hud-top {
+      position: absolute; top: 12px; left: 12px; right: 12px; z-index: 15;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .hud-pill {
+      background: rgba(9, 13, 22, 0.85); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.16); padding: 8px 13px; border-radius: 999px;
+      font-size: 12.5px; transition: 0.25s;
+    }
+    .hud-pill.detected { border-color: #22c55e; color: #4ade80; }
+
+    /* إطار التتبع الخفيف حول الكرسي */
+    .chair-box {
+      position: absolute; z-index: 10; pointer-events: none;
+      border: 1.5px dashed rgba(34, 197, 94, 0.45);
+      border-radius: 18px; display: none;
+    }
+
+    /* النقاط مخفية افتراضياً ولا تظهر إلا عند رصد الكرسي */
+    .pin {
+      position: absolute; z-index: 12; width: 36px; height: 36px; border-radius: 50%;
+      transform: translate(-50%, -50%); border: 2.5px solid #22c55e;
+      background: #ffffff; color: #090d16; font-weight: 900; font-size: 14px;
+      display: none; place-items: center; cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+      transition: left 0.12s linear, top 0.12s linear, transform 0.15s;
+    }
+    .pin.visible { display: grid; }
+    .pin.active { background: #22c55e; color: #052e16; border-color: #fff; transform: translate(-50%, -50%) scale(1.16); }
+
+    .bottom-dock {
+      position: absolute; bottom: 14px; left: 12px; right: 12px; z-index: 20;
+      display: flex; flex-direction: column; gap: 10px; max-width: 540px; margin: 0 auto;
+    }
+    .card {
+      display: none; background: rgba(9, 13, 22, 0.94); backdrop-filter: blur(12px);
+      border: 1px solid rgba(34, 197, 94, 0.45); border-radius: 18px; padding: 14px 16px;
+    }
+    .card.show { display: block; }
+    .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+    .card-title { margin: 0; font-size: 15px; color: #4ade80; line-height: 1.4; }
+    .close-btn {
+      width: 28px; height: 28px; border-radius: 50%; border: none;
+      background: rgba(255,255,255,0.12); color: #fff; cursor: pointer;
+    }
+    ul { margin: 0; padding-right: 18px; font-size: 13.5px; line-height: 1.65; color: #e2e8f0; }
+    li { margin-bottom: 5px; }
+  </style>
+</head>
+<body>
+
+  <section class="start-screen" id="startScreen">
+    <div class="icon-ring">🪑</div>
+    <h1>الدليل التفاعلي للكرسي</h1>
+    <p class="subtitle">
+      وجّه الكاميرا نحو كرسي <strong>SIHOO B100 Pro</strong>؛ ستظهر الأرقام تلقائياً فوق القطع عند رصد الكرسي.
+    </p>
+    <button class="btn-primary" id="startBtn" onclick="initAR()">▶ تشغيل الكاميرا الحية</button>
+    <button class="btn-secondary" onclick="openSpecsOnly()">عرض المواصفات الفنية</button>
+  </section>
+
+  <section class="ar-stage" id="arStage">
+    <video id="cameraVideo" playsinline autoplay muted></video>
+    <div class="chair-box" id="chairBox"></div>
+    <div id="pinsLayer"></div>
+
+    <div class="hud-top">
+      <div class="hud-pill" id="statusPill">جاري تحميل نظام التعرف...</div>
+      <div style="display:flex; gap:6px;">
+        <button class="btn-secondary" onclick="openCard(specsData)">المواصفات</button>
+        <button class="btn-secondary" onclick="stopCamera()">إيقاف</button>
+      </div>
+    </div>
+
+    <div class="bottom-dock">
+      <div class="card" id="infoCard">
+        <div class="card-head">
+          <h2 class="card-title" id="cardTitle"></h2>
+          <button class="close-btn" onclick="closeCard()">✕</button>
+        </div>
+        <ul id="cardList"></ul>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    // الإحداثيات النسبية داخل حدود الكرسي المكتشف (rx: من اليسار 0 إلى اليمين 1، ry: من الأعلى 0 إلى الأسفل 1)
+    const parts = [
+      {
+        id: 1, rx: 0.50, ry: 0.11,
+        title: "1. مسند الرأس ثلاثي الأبعاد (3D Wide Headrest)",
+        points: [
+          "مسند عريض ومصنوع من الشبك القابل للتنفس لدعم الرقبة والرأس.",
+          "قابل للتعديل في الارتفاع (حتى 10 سم) والإمالة بزاويتين مختلفتين ليتناسب مع وضعيات الجلوس المستقيمة أو المسترخية."
+        ]
+      },
+      {
+        id: 2, rx: 0.50, ry: 0.30,
+        title: "2. مسند الظهر الشبكي عالي التهوية (Breathable Wave Mesh Backrest)",
+        points: [
+          "مصنوع من نسيج شبكي متين يسمح بمرور الهواء ويمنع التعرق أثناء الجلوس لفترات طويلة.",
+          "يدعم الإمالة حتى زاوية 135 درجة مع إمكانية القفل في 3 وضعيات ثابتة (110°، 123°، 135°)."
+        ]
+      },
+      {
+        id: 3, rx: 0.50, ry: 0.45,
+        title: "3. دعامة أسفل الظهر الديناميكية (4D Dynamic Lumbar & Sacral Support)",
+        points: [
+          "نظام دعم قطني مزوّد بنوابض (سوست) يتحرك ويتكيّف تلقائياً مع حركة جسمك وانحناء العمود الفقري لتخفيف الضغط عن أسفل الظهر وعظمة العجز دون الحاجة لضبط يدوي مستمر."
+        ]
+      },
+      {
+        id: 4, rx: 0.80, ry: 0.52,
+        title: "4. مساند الذراعين رباعية الأبعاد والقابلة للطي (4D Flip-Up Armrests)",
+        points: [
+          "تدعم التعديل في عدة اتجاهات: الارتفاع، التقديم والتأخير (45 مم)، الدوران الأفقي (90°)، والميل للداخل والخارج (25°).",
+          "ميزة الطي للأعلى (Flip-up): يمكن رفع المسندين بمقدار 90 درجة لإدخال الكرسي بالكامل أسفل المكتب وتوفير المساحة."
+        ]
+      },
+      {
+        id: 5, rx: 0.46, ry: 0.63,
+        title: "5. مقعد بتصميم الشلال (Waterfall Mesh Seat)",
+        points: [
+          "مقعد شبكي مرن ذو حافة أمامية منحنية للأسفل (تصميم الشلال) لتقليل الضغط على الفخذين وتحسين تدفق الدورة الدموية في الساقين."
+        ]
+      },
+      {
+        id: 6, rx: 0.38, ry: 0.82,
+        title: "6. مسند القدمين القابل للسحب (Retractable Footrest)",
+        points: [
+          "مدمج أسفل المقعد ويمكن سحبه للخارج عند إمالة الظهر للاسترخاء أو أخذ قيلولة قصيرة، ثم طيّه وإعادته أسفل الكرسي عند العمل."
+        ]
+      },
+      {
+        id: 7, rx: 0.66, ry: 0.84,
+        title: "7. القاعدة الخماسية والعجلات مع رافعة الغاز (Five-Star Base & BIFMA Gas Lift)",
+        points: [
+          "قاعدة خماسية متينة مع عجلات سلسة الحركة، ومزوّدة بأسطوانة غاز معتمدة بمعيار BIFMA لضبط ارتفاع المقعد بسلاسة وأمان."
+        ]
+      }
+    ];
+
+    const specsData = {
+      id: "specs",
+      title: "أبرز المواصفات الفنية العامة (SIHOO B100 Pro)",
+      points: [
+        "أقصى وزن تحمّل: 136 كجم (300 رطل).",
+        "الأبعاد الكلية: العرض 70 سم × العمق 72 سم × الارتفاع الكلي (112 – 131 سم).",
+        "نطاق ارتفاع المقعد عن الأرض: من 46.5 سم إلى 55.5 سم.",
+        "التحكم السفلي (أسفل المقعد): ذراع أيمن لرفع وخفض ارتفاع الكرسي، وذراع أيسر لقفل وفتح زاوية الإمالة، مع مقبض لضبط مقاومة ومرونة الإمالة."
+      ]
+    };
+
+    let model = null;
+    let stream = null;
+    let running = false;
+    let missedFrames = 0;
+    let smoothBox = null;
+
+    const pinsLayer = document.getElementById("pinsLayer");
+    const chairBox = document.getElementById("chairBox");
+    const statusPill = document.getElementById("statusPill");
+    const video = document.getElementById("cameraVideo");
+
+    // إنشاء النقاط (مخفية في البداية)
+    parts.forEach((part) => {
+      const pin = document.createElement("button");
+      pin.className = "pin";
+      pin.id = `pin-${part.id}`;
+      pin.textContent = part.id;
+      pin.onclick = () => openCard(part);
+      pinsLayer.appendChild(pin);
+    });
+
+    async function initAR() {
+      const btn = document.getElementById("startBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري تشغيل الكاميرا والذكاء الاصطناعي...";
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+        video.srcObject = stream;
+        await video.play();
+
+        document.getElementById("startScreen").style.display = "none";
+        document.getElementById("arStage").classList.add("active");
+
+        if (!model) {
+          model = await cocoSsd.load({ base: "lite_mobilenet_v2" });
+        }
+        statusPill.textContent = "وجّه الكاميرا نحو الكرسي بالكامل";
+        running = true;
+        detectLoop();
+      } catch (err) {
+        alert("تعذر تشغيل الكاميرا أو تحميل النموذج.");
+        btn.disabled = false;
+        btn.textContent = "▶ تشغيل الكاميرا الحية";
+      }
+    }
+
+    async function detectLoop() {
+      if (!running) return;
+
+      if (video.readyState === 4 && model) {
+        const predictions = await model.detect(video);
+        // البحث عن أكبر كرسي في المشهد
+        const chairs = predictions
+          .filter((p) => p.class === "chair" && p.score >= 0.45)
+          .sort((a, b) => (b.bbox[2] * b.bbox[3]) - (a.bbox[2] * a.bbox[3]));
+
+        if (chairs.length > 0) {
+          missedFrames = 0;
+          const [bx, by, bw, bh] = chairs[0].bbox;
+
+          // تحويل إحداثيات الفيديو إلى إحداثيات الشاشة الفعلية (مع مراعاة object-fit: cover)
+          const stageW = video.clientWidth;
+          const stageH = video.clientHeight;
+          const vidW = video.videoWidth;
+          const vidH = video.videoHeight;
+          const scale = Math.max(stageW / vidW, stageH / vidH);
+          const offsetX = (stageW - vidW * scale) / 2;
+          const offsetY = (stageH - vidH * scale) / 2;
+
+          const targetBox = {
+            x: bx * scale + offsetX,
+            y: by * scale + offsetY,
+            w: bw * scale,
+            h: bh * scale
+          };
+
+          // تنعيم الحركة لمنع الاهتزاز
+          if (!smoothBox) {
+            smoothBox = targetBox;
+          } else {
+            const alpha = 0.35;
+            smoothBox.x += (targetBox.x - smoothBox.x) * alpha;
+            smoothBox.y += (targetBox.y - smoothBox.y) * alpha;
+            smoothBox.w += (targetBox.w - smoothBox.w) * alpha;
+            smoothBox.h += (targetBox.h - smoothBox.h) * alpha;
+          }
+
+          updatePins(smoothBox);
+        } else {
+          missedFrames++;
+          // إخفاء النقاط إذا اختفى الكرسي لأكثر من 12 إطاراً
+          if (missedFrames > 12) {
+            hidePins();
+            smoothBox = null;
+          }
+        }
+      }
+      requestAnimationFrame(detectLoop);
+    }
+
+    function updatePins(box) {
+      statusPill.textContent = "تم رصد الكرسي — اضغط على أي رقم";
+      statusPill.classList.add("detected");
+
+      chairBox.style.display = "block";
+      chairBox.style.left = `${box.x}px`;
+      chairBox.style.top = `${box.y}px`;
+      chairBox.style.width = `${box.w}px`;
+      chairBox.style.height = `${box.h}px`;
+
+      parts.forEach((part) => {
+        const pin = document.getElementById(`pin-${part.id}`);
+        pin.classList.add("visible");
+        pin.style.left = `${box.x + box.w * part.rx}px`;
+        pin.style.top = `${box.y + box.h * part.ry}px`;
+      });
+    }
+
+    function hidePins() {
+      statusPill.textContent = "وجّه الكاميرا نحو الكرسي بالكامل";
+      statusPill.classList.remove("detected");
+      chairBox.style.display = "none";
+      document.querySelectorAll(".pin").forEach((p) => p.classList.remove("visible"));
+    }
+
+    function stopCamera() {
+      running = false;
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      hidePins();
+      closeCard();
+      document.getElementById("arStage").classList.remove("active");
+      document.getElementById("startScreen").style.display = "flex";
+      const btn = document.getElementById("startBtn");
+      btn.disabled = false;
+      btn.textContent = "▶ تشغيل الكاميرا الحية";
+    }
+
+    function openCard(item) {
+      document.querySelectorAll(".pin").forEach((el) => el.classList.remove("active"));
+      if (item.id !== "specs") {
+        document.getElementById(`pin-${item.id}`)?.classList.add("active");
+      }
+      document.getElementById("cardTitle").textContent = item.title;
+      document.getElementById("cardList").innerHTML = item.points.map((p) => `<li>${p}</li>`).join("");
+      document.getElementById("infoCard").classList.add("show");
+    }
+
+    function openSpecsOnly() {
+      document.getElementById("startScreen").style.display = "none";
+      document.getElementById("arStage").classList.add("active");
+      openCard(specsData);
+    }
+
+    function closeCard() {
+      document.getElementById("infoCard").classList.remove("show");
+      document.querySelectorAll(".pin").forEach((el) => el.classList.remove("active"));
+    }
+  </script>
+</body>
+</html>
