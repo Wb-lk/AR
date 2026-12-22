@@ -3,42 +3,33 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vision AI AR — SIHOO B100 Pro</title>
+  <title>الدليل التفاعلي — SIHOO B100 Pro</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
     body { margin: 0; min-height: 100dvh; background: #090d16; color: #f8fafc; overflow: hidden; }
 
-    .screen {
+    .start {
       min-height: 100dvh; display: flex; flex-direction: column; justify-content: center;
-      align-items: center; text-align: center; padding: 22px; gap: 14px;
+      align-items: center; text-align: center; padding: 24px; gap: 14px;
       background: radial-gradient(circle at top, rgba(34,197,94,0.14), transparent 55%), #090d16;
     }
-    .card-setup {
-      width: 100%; max-width: 420px; background: rgba(15,23,42,0.92);
-      border: 1px solid rgba(255,255,255,0.14); border-radius: 20px; padding: 18px;
-      display: flex; flex-direction: column; gap: 12px; text-align: right;
-    }
-    label { font-size: 13px; color: #cbd5e1; }
-    input {
-      width: 100%; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
-      background: #0b1120; color: #fff; font-size: 14px; direction: ltr;
-    }
     .btn {
-      width: 100%; padding: 14px 16px; border: none; border-radius: 14px;
-      font-size: 15px; font-weight: 800; cursor: pointer;
+      border: none; border-radius: 14px; padding: 14px 18px; font-size: 15px; font-weight: 800; cursor: pointer;
     }
-    .btn-green { background: #22c55e; color: #052e16; }
-    .btn-dark { background: #1e293b; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.16); width: auto; padding: 9px 13px; border-radius: 999px; font-size: 12.5px; }
-    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-green { background: #22c55e; color: #052e16; width: 100%; max-width: 360px; }
+    .btn-pill {
+      background: rgba(15,23,42,0.88); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 999px; padding: 8px 13px; font-size: 12.5px; cursor: pointer;
+    }
 
     .stage { position: relative; width: 100%; height: 100dvh; display: none; background: #000; }
     .stage.active { display: block; }
-    video, #snapshotImg {
+    video, #snap {
       position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000;
     }
-    #snapshotImg { display: none; z-index: 2; }
+    #snap { display: none; z-index: 2; }
 
-    .hud-top {
+    .top-bar {
       position: absolute; top: 12px; left: 12px; right: 12px; z-index: 20;
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
     }
@@ -51,307 +42,211 @@
       position: absolute; z-index: 15; width: 38px; height: 38px; border-radius: 50%;
       transform: translate(-50%, -50%); border: 2.5px solid #22c55e;
       background: #fff; color: #090d16; font-weight: 900; font-size: 15px;
-      display: none; place-items: center; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,0.55);
+      display: none; place-items: center; cursor: grab; touch-action: none;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.55);
     }
     .pin.show { display: grid; }
     .pin.active { background: #22c55e; color: #052e16; border-color: #fff; transform: translate(-50%, -50%) scale(1.16); }
 
-    .bottom-panel {
+    .dock {
       position: absolute; bottom: 14px; left: 12px; right: 12px; z-index: 25;
       max-width: 540px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px;
     }
-    .info-box {
+    .card {
       display: none; background: rgba(9,13,22,0.95); border: 1px solid rgba(34,197,94,0.45);
       border-radius: 18px; padding: 14px 16px;
     }
-    .info-box.show { display: block; }
-    .info-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
-    .info-title { margin: 0; font-size: 15px; color: #4ade80; }
-    .close-x { width: 28px; height: 28px; border-radius: 50%; border: none; background: rgba(255,255,255,0.12); color: #fff; cursor: pointer; }
+    .card.show { display: block; }
+    .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+    .card-title { margin: 0; font-size: 15px; color: #4ade80; }
+    .x-btn { width: 28px; height: 28px; border-radius: 50%; border: none; background: rgba(255,255,255,0.12); color: #fff; cursor: pointer; }
     ul { margin: 0; padding-right: 18px; font-size: 13.5px; line-height: 1.65; color: #e2e8f0; }
-    .scan-bar { display: flex; gap: 8px; }
+    .actions { display: flex; gap: 8px; }
   </style>
 </head>
 <body>
 
-  <section class="screen" id="setupScreen">
-    <h1 style="margin:0;font-size:23px;">Vision AI AR — SIHOO B100 Pro</h1>
-    <p style="margin:0;max-width:390px;color:#cbd5e1;font-size:14px;line-height:1.6;">
-      يعتمد على التقاط صورة للكرسي وإرسالها إلى Gemini Vision لتحديد موقع كل قطعة من الـ 7 بدقة وتثبيت الأرقام عليها.
+  <section class="start" id="startScreen">
+    <h1 style="margin:0;font-size:23px;">الدليل التفاعلي — SIHOO B100 Pro</h1>
+    <p style="margin:0;max-width:380px;color:#cbd5e1;font-size:14px;line-height:1.6;">
+      بدون مفاتيح API. صوّر الكرسي لتظهر الأرقام 1–7 على أجزائه، واسحب أي رقم لتثبيته بدقة ثم اضغط عليه لقراءة المواصفات.
     </p>
-    <div class="card-setup">
-      <label for="apiKeyInput">مفتاح Gemini API (يُحفظ محلياً في متصفحك فقط)</label>
-      <input id="apiKeyInput" type="password" placeholder="AIza..." autocomplete="off" />
-      <button class="btn btn-green" onclick="openCamera()">تشغيل الكاميرا</button>
-    </div>
+    <button class="btn btn-green" onclick="startCam()">▶ تشغيل الكاميرا</button>
+    <button class="btn-pill" onclick="openSpecs()">المواصفات العامة</button>
   </section>
 
-  <section class="stage" id="arStage">
+  <section class="stage" id="stage">
     <video id="video" playsinline autoplay muted></video>
-    <img id="snapshotImg" alt="لقطة الكرسي" />
-    <div id="pinsLayer"></div>
+    <img id="snap" alt="لقطة الكرسي" />
+    <div id="pins"></div>
 
-    <div class="hud-top">
-      <div class="pill" id="statusPill">وجّه الكاميرا ثم اضغط «مسح الكرسي»</div>
-      <div style="display:flex;gap:6px;">
-        <button class="btn-dark" onclick="showSpecs()">المواصفات</button>
-        <button class="btn-dark" onclick="resetCamera()">إيقاف</button>
+    <div class="top-bar">
+      <div class="pill" id="status">وجّه الكاميرا ثم اضغط «تثبيت الأرقام على اللقطة»</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn-pill" onclick="resetPins()">إعادة ضبط الأرقام</button>
+        <button class="btn-pill" onclick="openSpecs()">المواصفات</button>
+        <button class="btn-pill" onclick="stopCam()">إيقاف</button>
       </div>
     </div>
 
-    <div class="bottom-panel">
-      <div class="info-box" id="infoBox">
-        <div class="info-head">
-          <h2 class="info-title" id="infoTitle"></h2>
-          <button class="close-x" onclick="closeInfo()">✕</button>
+    <div class="dock">
+      <div class="card" id="card">
+        <div class="card-head">
+          <h2 class="card-title" id="cardTitle"></h2>
+          <button class="x-btn" onclick="closeCard()">✕</button>
         </div>
-        <ul id="infoList"></ul>
+        <ul id="cardList"></ul>
       </div>
-      <div class="scan-bar">
-        <button class="btn btn-green" id="scanBtn" onclick="scanChair()">📸 مسح الكرسي وتحديد القطع</button>
-        <button class="btn-dark" id="liveBtn" onclick="backToLive()" style="display:none;">بث مباشر</button>
+      <div class="actions">
+        <button class="btn btn-green" id="snapBtn" onclick="captureAndPlace()">📸 تثبيت الأرقام على اللقطة</button>
+        <button class="btn-pill" id="liveBtn" onclick="backLive()" style="display:none;">بث مباشر</button>
       </div>
     </div>
   </section>
 
-  <canvas id="workCanvas" style="display:none;"></canvas>
+  <canvas id="canvas" style="display:none;"></canvas>
 
   <script>
-    const PARTS_INFO = {
-      1: {
-        title: "1. مسند الرأس ثلاثي الأبعاد (3D Wide Headrest)",
-        points: [
-          "مسند عريض ومصنوع من الشبك القابل للتنفس لدعم الرقبة والرأس.",
-          "قابل للتعديل في الارتفاع (حتى 10 سم) والإمالة بزاويتين مختلفتين ليتناسب مع وضعيات الجلوس المستقيمة أو المسترخية."
-        ]
-      },
-      2: {
-        title: "2. مسند الظهر الشبكي عالي التهوية (Breathable Wave Mesh Backrest)",
-        points: [
-          "مصنوع من نسيج شبكي متين يسمح بمرور الهواء ويمنع التعرق أثناء الجلوس لفترات طويلة.",
-          "يدعم الإمالة حتى زاوية 135 درجة مع إمكانية القفل في 3 وضعيات ثابتة (110°، 123°، 135°)."
-        ]
-      },
-      3: {
-        title: "3. دعامة أسفل الظهر الديناميكية (4D Dynamic Lumbar & Sacral Support)",
-        points: [
-          "نظام دعم قطني مزوّد بنوابض (سوست) يتحرك ويتكيّف تلقائياً مع حركة جسمك وانحناء العمود الفقري لتخفيف الضغط عن أسفل الظهر وعظمة العجز دون الحاجة لضبط يدوي مستمر."
-        ]
-      },
-      4: {
-        title: "4. مساند الذراعين رباعية الأبعاد والقابلة للطي (4D Flip-Up Armrests)",
-        points: [
-          "تدعم التعديل في عدة اتجاهات: الارتفاع، التقديم والتأخير (45 مم)، الدوران الأفقي (90°)، والميل للداخل والخارج (25°).",
-          "ميزة الطي للأعلى (Flip-up): يمكن رفع المسندين بمقدار 90 درجة لإدخال الكرسي بالكامل أسفل المكتب وتوفير المساحة."
-        ]
-      },
-      5: {
-        title: "5. مقعد بتصميم الشلال (Waterfall Mesh Seat)",
-        points: [
-          "مقعد شبكي مرن ذو حافة أمامية منحنية للأسفل (تصميم الشلال) لتقليل الضغط على الفخذين وتحسين تدفق الدورة الدموية في الساقين."
-        ]
-      },
-      6: {
-        title: "6. مسند القدمين القابل للسحب (Retractable Footrest)",
-        points: [
-          "مدمج أسفل المقعد ويمكن سحبه للخارج عند إمالة الظهر للاسترخاء أو أخذ قيلولة قصيرة، ثم طيّه وإعادته أسفل الكرسي عند العمل."
-        ]
-      },
-      7: {
-        title: "7. القاعدة الخماسية والعجلات مع رافعة الغاز (Five-Star Base & BIFMA Gas Lift)",
-        points: [
-          "قاعدة خماسية متينة مع عجلات سلسة الحركة، ومزوّدة بأسطوانة غاز معتمدة بمعيار BIFMA لضبط ارتفاع المقعد بسلاسة وأمان."
-        ]
-      }
-    };
+    const PARTS = [
+      { id: 1, x: 50, y: 17, title: "1. مسند الرأس ثلاثي الأبعاد (3D Wide Headrest)", points: ["مسند عريض شبكي لدعم الرقبة والرأس.", "تعديل الارتفاع (حتى 10 سم) والإمالة بزاويتين."] },
+      { id: 2, x: 50, y: 34, title: "2. مسند الظهر الشبكي عالي التهوية", points: ["نسيج شبكي متين يمنع التعرق.", "إمالة حتى 135° مع قفل في 3 وضعيات (110°، 123°، 135°)."] },
+      { id: 3, x: 50, y: 48, title: "3. دعامة أسفل الظهر الديناميكية (4D)", points: ["دعم قطني بنوابض يتكيّف تلقائياً مع حركة العمود الفقري."] },
+      { id: 4, x: 84, y: 53, title: "4. مساند الذراعين (4D Flip-Up)", points: ["تعديل الارتفاع والعمق والدوران والميل.", "قابلة للطي 90° لإدخال الكرسي تحت المكتب."] },
+      { id: 5, x: 50, y: 66, title: "5. مقعد بتصميم الشلال", points: ["حافة أمامية منحنية لتقليل الضغط على الفخذين."] },
+      { id: 6, x: 42, y: 83, title: "6. مسند القدمين القابل للسحب", points: ["مدمج أسفل المقعد للاسترخاء أو القيلولة القصيرة."] },
+      { id: 7, x: 64, y: 92, title: "7. القاعدة الخماسية والعجلات ورافعة الغاز", points: ["قاعدة متينة وعجلات سلسة مع أسطوانة غاز بمعيار BIFMA."] }
+    ];
 
     const SPECS = {
       title: "أبرز المواصفات الفنية العامة (SIHOO B100 Pro)",
       points: [
         "أقصى وزن تحمّل: 136 كجم (300 رطل).",
-        "الأبعاد الكلية: العرض 70 سم × العمق 72 سم × الارتفاع الكلي (112 – 131 سم).",
-        "نطاق ارتفاع المقعد عن الأرض: من 46.5 سم إلى 55.5 سم.",
-        "التحكم السفلي (أسفل المقعد): ذراع أيمن لرفع وخفض ارتفاع الكرسي، وذراع أيسر لقفل وفتح زاوية الإمالة، مع مقبض لضبط مقاومة ومرونة الإمالة."
+        "الأبعاد: العرض 70 سم × العمق 72 سم × الارتفاع 112–131 سم.",
+        "ارتفاع المقعد عن الأرض: 46.5–55.5 سم."
       ]
     };
 
-    const STORAGE_KEY = "sihoo_gemini_api_key";
-    const apiInput = document.getElementById("apiKeyInput");
-    apiInput.value = localStorage.getItem(STORAGE_KEY) || "";
-
+    const STORAGE_PINS = "sihoo_b100_pins_v1";
     let stream = null;
-    let lastBoxPoints = [];
-    const pinsLayer = document.getElementById("pinsLayer");
+    const pinsEl = document.getElementById("pins");
     const video = document.getElementById("video");
-    const snapshotImg = document.getElementById("snapshotImg");
-    const canvas = document.getElementById("workCanvas");
-    const statusPill = document.getElementById("statusPill");
+    const snap = document.getElementById("snap");
+    const canvas = document.getElementById("canvas");
+    const stage = document.getElementById("stage");
 
-    for (let id = 1; id <= 7; id++) {
-      const pin = document.createElement("button");
-      pin.className = "pin";
-      pin.id = `pin-${id}`;
-      pin.textContent = id;
-      pin.onclick = () => selectPart(id);
-      pinsLayer.appendChild(pin);
+    function loadSaved() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_PINS)) || {}; } catch { return {}; }
     }
 
-    async function openCamera() {
-      const key = apiInput.value.trim();
-      if (!key) return alert("أدخل مفتاح Gemini API أولاً.");
-      localStorage.setItem(STORAGE_KEY, key);
+    function savePin(id, x, y) {
+      const data = loadSaved();
+      data[id] = { x, y };
+      localStorage.setItem(STORAGE_PINS, JSON.stringify(data));
+    }
 
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
-          audio: false
+    function buildPins() {
+      pinsEl.innerHTML = "";
+      const saved = loadSaved();
+      PARTS.forEach((p) => {
+        const pos = saved[p.id] || { x: p.x, y: p.y };
+        const btn = document.createElement("button");
+        btn.className = "pin";
+        btn.id = `pin-${p.id}`;
+        btn.textContent = p.id;
+        btn.style.left = `${pos.x}%`;
+        btn.style.top = `${pos.y}%`;
+
+        let moved = false, sx = 0, sy = 0;
+        btn.addEventListener("pointerdown", (e) => {
+          moved = false; sx = e.clientX; sy = e.clientY;
+          btn.setPointerCapture(e.pointerId);
         });
+        btn.addEventListener("pointermove", (e) => {
+          if (!btn.hasPointerCapture(e.pointerId)) return;
+          if (Math.hypot(e.clientX - sx, e.clientY - sy) > 6) moved = true;
+          if (!moved) return;
+          const r = stage.getBoundingClientRect();
+          const x = Math.min(95, Math.max(5, ((e.clientX - r.left) / r.width) * 100));
+          const y = Math.min(95, Math.max(8, ((e.clientY - r.top) / r.height) * 100));
+          btn.style.left = `${x}%`;
+          btn.style.top = `${y}%`;
+          savePin(p.id, x, y);
+        });
+        btn.addEventListener("pointerup", () => { if (!moved) showPart(p); });
+        pinsEl.appendChild(btn);
+      });
+    }
+
+    async function startCam() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
         video.srcObject = stream;
         await video.play();
-        document.getElementById("setupScreen").style.display = "none";
-        document.getElementById("arStage").classList.add("active");
-        backToLive();
+        buildPins();
+        document.getElementById("startScreen").style.display = "none";
+        stage.classList.add("active");
+        backLive();
       } catch {
         alert("تعذر تشغيل الكاميرا. تأكد من السماح بالصلاحية.");
       }
     }
 
-    function backToLive() {
-      snapshotImg.style.display = "none";
-      video.style.display = "block";
-      document.getElementById("liveBtn").style.display = "none";
-      hidePins();
-      closeInfo();
-      statusPill.textContent = "وجّه الكاميرا ثم اضغط «مسح الكرسي»";
-    }
-
-    function resetCamera() {
-      if (stream) stream.getTracks().forEach(t => t.stop());
-      hidePins();
-      closeInfo();
-      document.getElementById("arStage").classList.remove("active");
-      document.getElementById("setupScreen").style.display = "flex";
-    }
-
-    async function scanChair() {
-      const key = localStorage.getItem(STORAGE_KEY);
-      if (!key || video.readyState < 2) return;
-
-      const scanBtn = document.getElementById("scanBtn");
-      scanBtn.disabled = true;
-      statusPill.textContent = "جاري تحليل أجزاء الكرسي عبر Vision AI...";
-
+    function captureAndPlace() {
+      if (!video.videoWidth) return;
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
-      snapshotImg.src = dataUrl;
-      snapshotImg.style.display = "block";
+      canvas.getContext("2d").drawImage(video, 0, 0);
+      snap.src = canvas.toDataURL("image/jpeg", 0.88);
+      snap.style.display = "block";
       video.style.display = "none";
       document.getElementById("liveBtn").style.display = "inline-block";
+      document.querySelectorAll(".pin").forEach((el) => el.classList.add("show"));
+      document.getElementById("status").textContent = "اسحب أي رقم لتعديله أو اضغط عليه للقراءة";
+    }
 
-      const base64 = dataUrl.split(",")[1];
-      const prompt = `Identify the center point of each chair part in this image using normalized coordinates (0 to 1000, where 0,0 is top-left and 1000,1000 is bottom-right):
-1: headrest
-2: backrest mesh
-3: lumbar support
-4: armrest (visible side)
-5: seat cushion
-6: footrest (if visible)
-7: base / wheels / gas lift
-Return ONLY JSON array of objects: [{"id":1,"x":500,"y":150}, ...]`;
+    function backLive() {
+      snap.style.display = "none";
+      video.style.display = "block";
+      document.getElementById("liveBtn").style.display = "none";
+      document.querySelectorAll(".pin").forEach((el) => el.classList.remove("show", "active"));
+      closeCard();
+      document.getElementById("status").textContent = "وجّه الكاميرا ثم اضغط «تثبيت الأرقام على اللقطة»";
+    }
 
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{
-                parts: [
-                  { text: prompt },
-                  { inline_data: { mime_type: "image/jpeg", data: base64 } }
-                ]
-              }],
-              generationConfig: { response_mime_type: "application/json" }
-            })
-          }
-        );
-
-        const data = await res.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
-        const parsed = JSON.parse(text);
-        if (!Array.isArray(parsed) || parsed.length === 0) throw new Error("Empty result");
-
-        lastBoxPoints = parsed;
-        renderPinsOnSnapshot();
-        statusPill.textContent = "تم تحديد القطع — اضغط على أي رقم";
-      } catch (e) {
-        statusPill.textContent = "تعذر التحليل — تأكد من المفتاح أو أعد المحاولة";
-      } finally {
-        scanBtn.disabled = false;
+    function resetPins() {
+      localStorage.removeItem(STORAGE_PINS);
+      buildPins();
+      if (snap.style.display === "block") {
+        document.querySelectorAll(".pin").forEach((el) => el.classList.add("show"));
       }
     }
 
-    function renderPinsOnSnapshot() {
-      const rect = snapshotImg.getBoundingClientRect();
-      const natRatio = snapshotImg.naturalWidth / snapshotImg.naturalHeight;
-      const boxRatio = rect.width / rect.height;
-
-      let drawW = rect.width, drawH = rect.height, offsetX = 0, offsetY = 0;
-      if (natRatio > boxRatio) {
-        drawH = rect.width / natRatio;
-        offsetY = (rect.height - drawH) / 2;
-      } else {
-        drawW = rect.height * natRatio;
-        offsetX = (rect.width - drawW) / 2;
-      }
-
-      hidePins();
-      lastBoxPoints.forEach(item => {
-        const pin = document.getElementById(`pin-${item.id}`);
-        if (!pin) return;
-        const px = rect.left + offsetX + (item.x / 1000) * drawW;
-        const py = rect.top + offsetY + (item.y / 1000) * drawH;
-        pin.style.left = `${px}px`;
-        pin.style.top = `${py}px`;
-        pin.classList.add("show");
-      });
+    function stopCam() {
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      stage.classList.remove("active");
+      document.getElementById("startScreen").style.display = "flex";
+      closeCard();
     }
 
-    window.addEventListener("resize", () => {
-      if (snapshotImg.style.display === "block" && lastBoxPoints.length) {
-        renderPinsOnSnapshot();
-      }
-    });
-
-    function selectPart(id) {
-      const info = PARTS_INFO[id];
-      if (!info) return;
-      document.querySelectorAll(".pin").forEach(p => p.classList.remove("active"));
-      document.getElementById(`pin-${id}`)?.classList.add("active");
-      document.getElementById("infoTitle").textContent = info.title;
-      document.getElementById("infoList").innerHTML = info.points.map(pt => `<li>${pt}</li>`).join("");
-      document.getElementById("infoBox").classList.add("show");
+    function showPart(p) {
+      document.querySelectorAll(".pin").forEach((el) => el.classList.remove("active"));
+      document.getElementById(`pin-${p.id}`)?.classList.add("active");
+      document.getElementById("cardTitle").textContent = p.title;
+      document.getElementById("cardList").innerHTML = p.points.map((pt) => `<li>${pt}</li>`).join("");
+      document.getElementById("card").classList.add("show");
     }
 
-    function showSpecs() {
-      document.querySelectorAll(".pin").forEach(p => p.classList.remove("active"));
-      document.getElementById("infoTitle").textContent = SPECS.title;
-      document.getElementById("infoList").innerHTML = SPECS.points.map(pt => `<li>${pt}</li>`).join("");
-      document.getElementById("infoBox").classList.add("show");
+    function openSpecs() {
+      document.getElementById("startScreen").style.display = "none";
+      stage.classList.add("active");
+      document.getElementById("cardTitle").textContent = SPECS.title;
+      document.getElementById("cardList").innerHTML = SPECS.points.map((pt) => `<li>${pt}</li>`).join("");
+      document.getElementById("card").classList.add("show");
     }
 
-    function hidePins() {
-      document.querySelectorAll(".pin").forEach(p => p.classList.remove("show", "active"));
-    }
-
-    function closeInfo() {
-      document.getElementById("infoBox").classList.remove("show");
-      document.querySelectorAll(".pin").forEach(p => p.classList.remove("active"));
+    function closeCard() {
+      document.getElementById("card").classList.remove("show");
+      document.querySelectorAll(".pin").forEach((el) => el.classList.remove("active"));
     }
   </script>
 </body>
