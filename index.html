@@ -35,14 +35,41 @@
       padding: 8px 12px; border-radius: 999px; font-size: 12.5px;
     }
 
-    .pin {
-      position: absolute; z-index: 15; width: 38px; height: 38px; border-radius: 50%;
-      transform: translate(-50%, -50%); border: 2.5px solid #22c55e;
-      background: #fff; color: #090d16; font-weight: 900; font-size: 15px;
-      display: grid; place-items: center; cursor: grab; touch-action: none;
-      box-shadow: 0 6px 18px rgba(0,0,0,0.55);
+    .pin-wrap {
+      position: absolute; z-index: 15;
+      transform: translate(-50%, -50%);
+      touch-action: none;
     }
-    .pin.active { background: #22c55e; color: #052e16; border-color: #fff; transform: translate(-50%, -50%) scale(1.16); }
+    .pin {
+      width: 40px; height: 40px; border-radius: 50%;
+      border: 2.5px solid #22c55e; background: #fff; color: #090d16;
+      font-weight: 900; font-size: 15px; display: grid; place-items: center;
+      cursor: grab; box-shadow: 0 6px 18px rgba(0,0,0,0.55);
+      animation: floatPin var(--dur, 3.2s) ease-in-out var(--delay, 0s) infinite;
+      position: relative;
+    }
+    .pin::after {
+      content: ""; position: absolute; inset: -6px; border-radius: 50%;
+      border: 2px solid rgba(34,197,94,0.65);
+      animation: pulseRing 2.2s ease-out var(--delay, 0s) infinite;
+      pointer-events: none;
+    }
+    .pin-wrap.dragging .pin { animation: none; transform: scale(1.15); cursor: grabbing; }
+    .pin-wrap.active .pin {
+      background: #22c55e; color: #052e16; border-color: #fff;
+      transform: scale(1.16);
+    }
+
+    @keyframes floatPin {
+      0%, 100% { transform: translate(0px, 0px); }
+      25% { transform: translate(var(--dx, 4px), calc(var(--dy, -6px) * -1)); }
+      50% { transform: translate(calc(var(--dx, 4px) * -1), var(--dy, -6px)); }
+      75% { transform: translate(var(--dx, 4px), var(--dy, -6px)); }
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.92); opacity: 0.85; }
+      100% { transform: scale(1.55); opacity: 0; }
+    }
 
     .dock {
       position: absolute; bottom: 14px; left: 12px; right: 12px; z-index: 25;
@@ -64,7 +91,7 @@
   <section class="start" id="startScreen">
     <h1 style="margin:0;font-size:23px;">الدليل التفاعلي — SIHOO B100 Pro</h1>
     <p style="margin:0;max-width:380px;color:#cbd5e1;font-size:14px;line-height:1.6;">
-      اسحب الأرقام (1–5) لمطابقة أجزاء الكرسي أو اضغط على أي رقم لعرض مواصفاته.
+      نقاط متحركة (1–5) مع إمكانية السحب والتثبيت، واضغط على أي رقم لعرض مواصفاته.
     </p>
     <button class="btn btn-green" onclick="startCam()">▶ تشغيل الكاميرا</button>
     <button class="btn-pill" onclick="openSpecs()">المواصفات العامة</button>
@@ -75,8 +102,9 @@
     <div id="pins"></div>
 
     <div class="top-bar">
-      <div class="pill">اسحب الأرقام (1–5) لمطابقة الكرسي أو اضغط عليها</div>
+      <div class="pill">النقاط متحركة (1–5) — اسحبها أو اضغط عليها</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn-pill" onclick="toggleMotion()" id="motionBtn">إيقاف الحركة</button>
         <button class="btn-pill" onclick="resetPins()">إعادة ضبط</button>
         <button class="btn-pill" onclick="openSpecs()">المواصفات</button>
         <button class="btn-pill" onclick="stopCam()">إيقاف</button>
@@ -96,11 +124,11 @@
 
   <script>
     const PARTS = [
-      { id: 1, x: 52, y: 24, title: "1. مسند الرأس ثلاثي الأبعاد (3D Wide Headrest)", points: ["مسند عريض ومصنوع من الشبك القابل للتنفس لدعم الرقبة والرأس.", "قابل للتعديل في الارتفاع (حتى 10 سم) والإمالة بزاويتين مختلفتين."] },
-      { id: 2, x: 51, y: 39, title: "2. مسند الظهر الشبكي عالي التهوية", points: ["مصنوع من نسيج شبكي متين يسمح بمرور الهواء ويمنع التعرق.", "يدعم الإمالة حتى زاوية 135 درجة مع إمكانية القفل في 3 وضعيات (110°، 123°، 135°)."] },
-      { id: 3, x: 48, y: 50, title: "3. دعامة أسفل الظهر الديناميكية (4D)", points: ["نظام دعم قطني مزوّد بنوابض يتكيّف تلقائياً مع حركة جسمك وانحناء العمود الفقري."] },
-      { id: 4, x: 80, y: 49, title: "4. مساند الذراعين رباعية الأبعاد (4D Flip-Up)", points: ["تدعم التعديل في الارتفاع والتقديم والدوران الأفقي والميل.", "قابلة للطي للأعلى 90 درجة لإدخال الكرسي أسفل المكتب."] },
-      { id: 5, x: 48, y: 67, title: "5. مقعد بتصميم الشلال (Waterfall Mesh Seat)", points: ["حافة أمامية منحنية للأسفل لتقليل الضغط على الفخذين وتحسين الدورة الدموية."] }
+      { id: 1, x: 52, y: 24, dx: 4,  dy: 6, dur: "3.1s", delay: "0s",    title: "1. مسند الرأس ثلاثي الأبعاد (3D Wide Headrest)", points: ["مسند عريض ومصنوع من الشبك القابل للتنفس لدعم الرقبة والرأس.", "قابل للتعديل في الارتفاع (حتى 10 سم) والإمالة بزاويتين مختلفتين."] },
+      { id: 2, x: 51, y: 39, dx: -5, dy: 5, dur: "3.6s", delay: "0.4s",  title: "2. مسند الظهر الشبكي عالي التهوية", points: ["مصنوع من نسيج شبكي متين يسمح بمرور الهواء ويمنع التعرق.", "يدعم الإمالة حتى زاوية 135 درجة مع إمكانية القفل في 3 وضعيات (110°، 123°، 135°)."] },
+      { id: 3, x: 48, y: 50, dx: 5,  dy: 4, dur: "2.9s", delay: "0.8s",  title: "3. دعامة أسفل الظهر الديناميكية (4D)", points: ["نظام دعم قطني مزوّد بنوابض يتكيّف تلقائياً مع حركة جسمك وانحناء العمود الفقري."] },
+      { id: 4, x: 80, y: 49, dx: -4, dy: 7, dur: "3.8s", delay: "0.2s",  title: "4. مساند الذراعين رباعية الأبعاد (4D Flip-Up)", points: ["تدعم التعديل في الارتفاع والتقديم والدوران الأفقي والميل.", "قابلة للطي للأعلى 90 درجة لإدخال الكرسي أسفل المكتب."] },
+      { id: 5, x: 48, y: 67, dx: 4,  dy: 5, dur: "3.4s", delay: "0.6s",  title: "5. مقعد بتصميم الشلال (Waterfall Mesh Seat)", points: ["حافة أمامية منحنية للأسفل لتقليل الضغط على الفخذين وتحسين الدورة الدموية."] }
     ];
 
     const SPECS = {
@@ -113,8 +141,9 @@
       ]
     };
 
-    const STORAGE_PINS = "sihoo_fixed_pins_v2";
+    const STORAGE_PINS = "sihoo_moving_pins_v1";
     let stream = null;
+    let motionPaused = false;
     const pinsEl = document.getElementById("pins");
     const video = document.getElementById("video");
     const stage = document.getElementById("stage");
@@ -134,16 +163,26 @@
       const saved = loadSaved();
       PARTS.forEach((p) => {
         const pos = saved[p.id] || { x: p.x, y: p.y };
+
+        const wrap = document.createElement("div");
+        wrap.className = "pin-wrap";
+        wrap.id = `wrap-${p.id}`;
+        wrap.style.left = `${pos.x}%`;
+        wrap.style.top = `${pos.y}%`;
+
         const btn = document.createElement("button");
         btn.className = "pin";
-        btn.id = `pin-${p.id}`;
         btn.textContent = p.id;
-        btn.style.left = `${pos.x}%`;
-        btn.style.top = `${pos.y}%`;
+        btn.style.setProperty("--dx", `${p.dx}px`);
+        btn.style.setProperty("--dy", `${p.dy}px`);
+        btn.style.setProperty("--dur", p.dur);
+        btn.style.setProperty("--delay", p.delay);
+        if (motionPaused) btn.style.animationPlayState = "paused";
 
         let moved = false, sx = 0, sy = 0;
         btn.addEventListener("pointerdown", (e) => {
           moved = false; sx = e.clientX; sy = e.clientY;
+          wrap.classList.add("dragging");
           btn.setPointerCapture(e.pointerId);
         });
         btn.addEventListener("pointermove", (e) => {
@@ -153,13 +192,28 @@
           const r = stage.getBoundingClientRect();
           const x = Math.min(95, Math.max(5, ((e.clientX - r.left) / r.width) * 100));
           const y = Math.min(95, Math.max(8, ((e.clientY - r.top) / r.height) * 100));
-          btn.style.left = `${x}%`;
-          btn.style.top = `${y}%`;
+          wrap.style.left = `${x}%`;
+          wrap.style.top = `${y}%`;
           savePin(p.id, x, y);
         });
-        btn.addEventListener("pointerup", () => { if (!moved) showPart(p); });
-        pinsEl.appendChild(btn);
+        const finishPointer = () => {
+          wrap.classList.remove("dragging");
+          if (!moved) showPart(p);
+        };
+        btn.addEventListener("pointerup", finishPointer);
+        btn.addEventListener("pointercancel", finishPointer);
+
+        wrap.appendChild(btn);
+        pinsEl.appendChild(wrap);
       });
+    }
+
+    function toggleMotion() {
+      motionPaused = !motionPaused;
+      document.querySelectorAll(".pin").forEach((pin) => {
+        pin.style.animationPlayState = motionPaused ? "paused" : "running";
+      });
+      document.getElementById("motionBtn").textContent = motionPaused ? "تشغيل الحركة" : "إيقاف الحركة";
     }
 
     async function startCam() {
@@ -189,8 +243,8 @@
     }
 
     function showPart(p) {
-      document.querySelectorAll(".pin").forEach((el) => el.classList.remove("active"));
-      document.getElementById(`pin-${p.id}`)?.classList.add("active");
+      document.querySelectorAll(".pin-wrap").forEach((el) => el.classList.remove("active"));
+      document.getElementById(`wrap-${p.id}`)?.classList.add("active");
       document.getElementById("cardTitle").textContent = p.title;
       document.getElementById("cardList").innerHTML = p.points.map((pt) => `<li>${pt}</li>`).join("");
       document.getElementById("card").classList.add("show");
@@ -206,7 +260,7 @@
 
     function closeCard() {
       document.getElementById("card").classList.remove("show");
-      document.querySelectorAll(".pin").forEach((el) => el.classList.remove("active"));
+      document.querySelectorAll(".pin-wrap").forEach((el) => el.classList.remove("active"));
     }
   </script>
 </body>
