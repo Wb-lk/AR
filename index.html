@@ -2,251 +2,282 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>الدليل التفاعلي — SIHOO B100 Pro</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>WebXR AR الحقيقي — SIHOO B100 Pro</title>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
-    body { margin: 0; min-height: 100dvh; background: #090d16; color: #f8fafc; overflow: hidden; }
+    body { margin: 0; background: #090d16; color: #f8fafc; overflow: hidden; }
 
-    .start {
+    .landing {
       min-height: 100dvh; display: flex; flex-direction: column; justify-content: center;
       align-items: center; text-align: center; padding: 24px; gap: 14px;
-      background: radial-gradient(circle at top, rgba(34,197,94,0.14), transparent 55%), #090d16;
+      background: radial-gradient(circle at top, rgba(34,197,94,0.16), transparent 55%), #090d16;
     }
-    .btn {
-      border: none; border-radius: 14px; padding: 14px 18px; font-size: 15px; font-weight: 800; cursor: pointer;
+    .btn-main {
+      width: 100%; max-width: 360px; padding: 15px 18px; border: none; border-radius: 16px;
+      background: #22c55e; color: #052e16; font-size: 16px; font-weight: 800; cursor: pointer;
     }
-    .btn-green { background: #22c55e; color: #052e16; width: 100%; max-width: 360px; }
-    .btn-pill {
-      background: rgba(15,23,42,0.88); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.18);
-      border-radius: 999px; padding: 8px 13px; font-size: 12.5px; cursor: pointer;
-    }
+    .btn-main:disabled { opacity: 0.55; cursor: not-allowed; }
+    .warn { color: #fbbf24; font-size: 13px; max-width: 360px; line-height: 1.5; }
 
-    .stage { position: relative; width: 100%; height: 100dvh; display: none; background: #000; }
-    .stage.active { display: block; }
-    video, #snap {
-      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000;
+    #arOverlay {
+      position: fixed; inset: 0; z-index: 10; pointer-events: none; display: none;
     }
-    #snap { display: none; z-index: 2; }
-
-    .top-bar {
-      position: absolute; top: 12px; left: 12px; right: 12px; z-index: 20;
-      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    .hud-top {
+      position: absolute; top: 14px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      pointer-events: auto;
     }
     .pill {
-      background: rgba(9,13,22,0.88); border: 1px solid rgba(255,255,255,0.16);
-      padding: 8px 12px; border-radius: 999px; font-size: 12.5px;
+      background: rgba(9,13,22,0.88); border: 1px solid rgba(255,255,255,0.18);
+      padding: 8px 13px; border-radius: 999px; font-size: 12.5px;
+    }
+    .pill-btn {
+      background: rgba(15,23,42,0.92); color: #fff; border: 1px solid rgba(255,255,255,0.22);
+      padding: 8px 13px; border-radius: 999px; font-size: 12.5px; cursor: pointer;
     }
 
-    .pin {
-      position: absolute; z-index: 15; width: 38px; height: 38px; border-radius: 50%;
-      transform: translate(-50%, -50%); border: 2.5px solid #22c55e;
-      background: #fff; color: #090d16; font-weight: 900; font-size: 15px;
-      display: none; place-items: center; cursor: grab; touch-action: none;
-      box-shadow: 0 6px 18px rgba(0,0,0,0.55);
+    .bottom-dock {
+      position: absolute; bottom: 16px; left: 12px; right: 12px;
+      max-width: 520px; margin: 0 auto; pointer-events: auto;
     }
-    .pin.show { display: grid; }
-    .pin.active { background: #22c55e; color: #052e16; border-color: #fff; transform: translate(-50%, -50%) scale(1.16); }
-
-    .dock {
-      position: absolute; bottom: 14px; left: 12px; right: 12px; z-index: 25;
-      max-width: 540px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px;
-    }
-    .card {
-      display: none; background: rgba(9,13,22,0.95); border: 1px solid rgba(34,197,94,0.45);
+    .info-card {
+      display: none; background: rgba(9,13,22,0.95); border: 1px solid rgba(34,197,94,0.5);
       border-radius: 18px; padding: 14px 16px;
     }
-    .card.show { display: block; }
-    .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+    .info-card.show { display: block; }
+    .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .card-title { margin: 0; font-size: 15px; color: #4ade80; }
-    .x-btn { width: 28px; height: 28px; border-radius: 50%; border: none; background: rgba(255,255,255,0.12); color: #fff; cursor: pointer; }
+    .close-x { width: 28px; height: 28px; border-radius: 50%; border: none; background: rgba(255,255,255,0.14); color: #fff; cursor: pointer; }
     ul { margin: 0; padding-right: 18px; font-size: 13.5px; line-height: 1.65; color: #e2e8f0; }
-    .actions { display: flex; gap: 8px; }
   </style>
 </head>
 <body>
 
-  <section class="start" id="startScreen">
-    <h1 style="margin:0;font-size:23px;">الدليل التفاعلي — SIHOO B100 Pro</h1>
+  <section class="landing" id="landing">
+    <h1 style="margin:0;font-size:23px;">الواقع المعزز الحقيقي (WebXR)</h1>
     <p style="margin:0;max-width:380px;color:#cbd5e1;font-size:14px;line-height:1.6;">
-      بدون مفاتيح API. صوّر الكرسي لتظهر الأرقام 1–7 على أجزائه، واسحب أي رقم لتثبيته بدقة ثم اضغط عليه لقراءة المواصفات.
+      بدون ماركر وبدون مفاتيح API. وجّه الكاميرا للأرضية عند قاعدة كرسي <strong>SIHOO B100 Pro</strong> ثم المس الشاشة لتثبيت النقاط الـ 7 في الفراغ ثلاثي الأبعاد.
     </p>
-    <button class="btn btn-green" onclick="startCam()">▶ تشغيل الكاميرا</button>
-    <button class="btn-pill" onclick="openSpecs()">المواصفات العامة</button>
+    <button class="btn-main" id="enterArBtn" onclick="startWebXR()">▶ بدء AR الحقيقي</button>
+    <div class="warn" id="supportMsg"></div>
   </section>
 
-  <section class="stage" id="stage">
-    <video id="video" playsinline autoplay muted></video>
-    <img id="snap" alt="لقطة الكرسي" />
-    <div id="pins"></div>
-
-    <div class="top-bar">
-      <div class="pill" id="status">وجّه الكاميرا ثم اضغط «تثبيت الأرقام على اللقطة»</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn-pill" onclick="resetPins()">إعادة ضبط الأرقام</button>
-        <button class="btn-pill" onclick="openSpecs()">المواصفات</button>
-        <button class="btn-pill" onclick="stopCam()">إيقاف</button>
+  <div id="arOverlay">
+    <div class="hud-top">
+      <div class="pill" id="arStatus">حرّك الجوال ببطء لمسح الأرضية عند الكرسي...</div>
+      <div style="display:flex;gap:6px;">
+        <button class="pill-btn" onclick="repositionChair()">إعادة التثبيت</button>
+        <button class="pill-btn" onclick="endWebXR()">إنهاء</button>
       </div>
     </div>
 
-    <div class="dock">
-      <div class="card" id="card">
+    <div class="bottom-dock">
+      <div class="info-card" id="infoCard">
         <div class="card-head">
           <h2 class="card-title" id="cardTitle"></h2>
-          <button class="x-btn" onclick="closeCard()">✕</button>
+          <button class="close-x" onclick="closeCard()">✕</button>
         </div>
         <ul id="cardList"></ul>
       </div>
-      <div class="actions">
-        <button class="btn btn-green" id="snapBtn" onclick="captureAndPlace()">📸 تثبيت الأرقام على اللقطة</button>
-        <button class="btn-pill" id="liveBtn" onclick="backLive()" style="display:none;">بث مباشر</button>
-      </div>
     </div>
-  </section>
-
-  <canvas id="canvas" style="display:none;"></canvas>
+  </div>
 
   <script>
-    const PARTS = [
-      { id: 1, x: 50, y: 17, title: "1. مسند الرأس ثلاثي الأبعاد (3D Wide Headrest)", points: ["مسند عريض شبكي لدعم الرقبة والرأس.", "تعديل الارتفاع (حتى 10 سم) والإمالة بزاويتين."] },
-      { id: 2, x: 50, y: 34, title: "2. مسند الظهر الشبكي عالي التهوية", points: ["نسيج شبكي متين يمنع التعرق.", "إمالة حتى 135° مع قفل في 3 وضعيات (110°، 123°، 135°)."] },
-      { id: 3, x: 50, y: 48, title: "3. دعامة أسفل الظهر الديناميكية (4D)", points: ["دعم قطني بنوابض يتكيّف تلقائياً مع حركة العمود الفقري."] },
-      { id: 4, x: 84, y: 53, title: "4. مساند الذراعين (4D Flip-Up)", points: ["تعديل الارتفاع والعمق والدوران والميل.", "قابلة للطي 90° لإدخال الكرسي تحت المكتب."] },
-      { id: 5, x: 50, y: 66, title: "5. مقعد بتصميم الشلال", points: ["حافة أمامية منحنية لتقليل الضغط على الفخذين."] },
-      { id: 6, x: 42, y: 83, title: "6. مسند القدمين القابل للسحب", points: ["مدمج أسفل المقعد للاسترخاء أو القيلولة القصيرة."] },
-      { id: 7, x: 64, y: 92, title: "7. القاعدة الخماسية والعجلات ورافعة الغاز", points: ["قاعدة متينة وعجلات سلسة مع أسطوانة غاز بمعيار BIFMA."] }
+    // إحداثيات ثلاثية الأبعاد بالمتر (X عرض، Y ارتفاع من الأرض، Z عمق للأمام) مطابقة لأبعاد SIHOO B100 Pro
+    const PARTS_3D = [
+      { id: 1, pos: [0.00, 1.16, -0.06], title: "1. مسند الرأس ثلاثي الأبعاد (3D Wide Headrest)", points: ["مسند عريض شبكي لدعم الرقبة والرأس.", "تعديل الارتفاع (حتى 10 سم) والإمالة بزاويتين."] },
+      { id: 2, pos: [0.00, 0.90, -0.08], title: "2. مسند الظهر الشبكي عالي التهوية", points: ["نسيج شبكي متين يسمح بمرور الهواء.", "إمالة حتى 135° مع قفل في 3 وضعيات (110°، 123°، 135°)."] },
+      { id: 3, pos: [0.00, 0.68, -0.04], title: "3. دعامة أسفل الظهر الديناميكية (4D)", points: ["دعم قطني مزوّد بنوابض يتكيّف تلقائياً مع حركة العمود الفقري."] },
+      { id: 4, pos: [0.31, 0.65,  0.04], title: "4. مساند الذراعين (4D Flip-Up)", points: ["تعديل الارتفاع والتقديم والدوران والميل.", "قابلة للطي للأعلى 90° لإدخال الكرسي أسفل المكتب."] },
+      { id: 5, pos: [0.00, 0.50,  0.12], title: "5. مقعد بتصميم الشلال (Waterfall Mesh Seat)", points: ["حافة أمامية منحنية للأسفل لتقليل الضغط على الفخذين."] },
+      { id: 6, pos: [-0.08, 0.36, 0.22], title: "6. مسند القدمين القابل للسحب", points: ["مدمج أسفل المقعد للاسترخاء أو القيلولة القصيرة."] },
+      { id: 7, pos: [0.16, 0.14,  0.12], title: "7. القاعدة الخماسية والعجلات ورافعة الغاز", points: ["قاعدة متينة وعجلات سلسة مع أسطوانة غاز بمعيار BIFMA."] }
     ];
 
-    const SPECS = {
-      title: "أبرز المواصفات الفنية العامة (SIHOO B100 Pro)",
-      points: [
-        "أقصى وزن تحمّل: 136 كجم (300 رطل).",
-        "الأبعاد: العرض 70 سم × العمق 72 سم × الارتفاع 112–131 سم.",
-        "ارتفاع المقعد عن الأرض: 46.5–55.5 سم."
-      ]
-    };
+    let scene, camera, renderer, reticle, chairGroup;
+    let xrSession = null;
+    let hitTestSource = null;
+    let hitTestSourceRequested = false;
+    let placed = false;
+    const pinMeshes = [];
+    const raycaster = new THREE.Raycaster();
 
-    const STORAGE_PINS = "sihoo_b100_pins_v1";
-    let stream = null;
-    const pinsEl = document.getElementById("pins");
-    const video = document.getElementById("video");
-    const snap = document.getElementById("snap");
-    const canvas = document.getElementById("canvas");
-    const stage = document.getElementById("stage");
+    // التحقق من دعم WebXR في المتصفح
+    (async () => {
+      if (!navigator.xr) {
+        document.getElementById("supportMsg").textContent = "المتصفح الحالي لا يدعم WebXR. افتح الرابط في Google Chrome على الأندرويد.";
+        document.getElementById("enterArBtn").disabled = true;
+        return;
+      }
+      const ok = await navigator.xr.isSessionSupported("immersive-ar");
+      if (!ok) {
+        document.getElementById("supportMsg").textContent = "جهازك أو المتصفح لا يدعم جلسات ARCore WebXR.";
+        document.getElementById("enterArBtn").disabled = true;
+      }
+    })();
 
-    function loadSaved() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_PINS)) || {}; } catch { return {}; }
+    function createPinSprite(num) {
+      const c = document.createElement("canvas");
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext("2d");
+
+      ctx.beginPath();
+      ctx.arc(64, 64, 54, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = "#22c55e";
+      ctx.stroke();
+
+      ctx.fillStyle = "#090d16";
+      ctx.font = "900 54px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(num), 64, 68);
+
+      const tex = new THREE.CanvasTexture(c);
+      const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(0.11, 0.11, 1);
+      return sprite;
     }
 
-    function savePin(id, x, y) {
-      const data = loadSaved();
-      data[id] = { x, y };
-      localStorage.setItem(STORAGE_PINS, JSON.stringify(data));
-    }
+    async function startWebXR() {
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 20);
 
-    function buildPins() {
-      pinsEl.innerHTML = "";
-      const saved = loadSaved();
-      PARTS.forEach((p) => {
-        const pos = saved[p.id] || { x: p.x, y: p.y };
-        const btn = document.createElement("button");
-        btn.className = "pin";
-        btn.id = `pin-${p.id}`;
-        btn.textContent = p.id;
-        btn.style.left = `${pos.x}%`;
-        btn.style.top = `${pos.y}%`;
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.xr.enabled = true;
+      document.body.appendChild(renderer.domElement);
 
-        let moved = false, sx = 0, sy = 0;
-        btn.addEventListener("pointerdown", (e) => {
-          moved = false; sx = e.clientX; sy = e.clientY;
-          btn.setPointerCapture(e.pointerId);
-        });
-        btn.addEventListener("pointermove", (e) => {
-          if (!btn.hasPointerCapture(e.pointerId)) return;
-          if (Math.hypot(e.clientX - sx, e.clientY - sy) > 6) moved = true;
-          if (!moved) return;
-          const r = stage.getBoundingClientRect();
-          const x = Math.min(95, Math.max(5, ((e.clientX - r.left) / r.width) * 100));
-          const y = Math.min(95, Math.max(8, ((e.clientY - r.top) / r.height) * 100));
-          btn.style.left = `${x}%`;
-          btn.style.top = `${y}%`;
-          savePin(p.id, x, y);
-        });
-        btn.addEventListener("pointerup", () => { if (!moved) showPart(p); });
-        pinsEl.appendChild(btn);
+      // حلقة التوجيه على الأرضية (Reticle)
+      const ringGeo = new THREE.RingGeometry(0.12, 0.16, 32).rotateX(-Math.PI / 2);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+      reticle = new THREE.Mesh(ringGeo, ringMat);
+      reticle.matrixAutoUpdate = false;
+      reticle.visible = false;
+      scene.add(reticle);
+
+      // مجموعة النقاط الـ 7 (مخفية حتى يلمس المستخدم الأرضية عند الكرسي)
+      chairGroup = new THREE.Group();
+      chairGroup.visible = false;
+      scene.add(chairGroup);
+
+      PARTS_3D.forEach((part) => {
+        const sprite = createPinSprite(part.id);
+        sprite.position.set(...part.pos);
+        sprite.userData = part;
+        chairGroup.add(sprite);
+        pinMeshes.push(sprite);
       });
+
+      const controller = renderer.xr.getController(0);
+      controller.addEventListener("select", onSelect);
+      scene.add(controller);
+
+      xrSession = await navigator.xr.requestSession("immersive-ar", {
+        requiredFeatures: ["hit-test"],
+        optionalFeatures: ["dom-overlay"],
+        domOverlay: { root: document.getElementById("arOverlay") }
+      });
+
+      xrSession.addEventListener("end", () => {
+        xrSession = null;
+        hitTestSourceRequested = false;
+        hitTestSource = null;
+        document.getElementById("arOverlay").style.display = "none";
+        document.getElementById("landing").style.display = "flex";
+        renderer.domElement.remove();
+      });
+
+      renderer.xr.setReferenceSpaceType("local");
+      await renderer.xr.setSession(xrSession);
+
+      document.getElementById("landing").style.display = "none";
+      document.getElementById("arOverlay").style.display = "block";
+      placed = false;
+
+      renderer.setAnimationLoop(render);
     }
 
-    async function startCam() {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
-        video.srcObject = stream;
-        await video.play();
-        buildPins();
-        document.getElementById("startScreen").style.display = "none";
-        stage.classList.add("active");
-        backLive();
-      } catch {
-        alert("تعذر تشغيل الكاميرا. تأكد من السماح بالصلاحية.");
+    function onSelect() {
+      // 1) إذا النقاط مثبتة، نفحص هل المستخدم ضغط على أحد الأرقام في الـ 3D
+      if (placed) {
+        raycaster.setFromCamera({ x: 0, y: 0 }, camera);
+        const hits = raycaster.intersectObjects(pinMeshes, false);
+        if (hits.length > 0) {
+          openCard(hits[0].object.userData);
+          return;
+        }
+      }
+
+      // 2) تثبيت مجموعة النقاط على الأرضية عند قاعدة الكرسي
+      if (!placed && reticle.visible) {
+        chairGroup.position.setFromMatrixPosition(reticle.matrix);
+        // توجيه الكرسي الافتراضي ليواجه الكاميرا أفقياً
+        const camPos = new THREE.Vector3();
+        camera.getWorldPosition(camPos);
+        chairGroup.lookAt(camPos.x, chairGroup.position.y, camPos.z);
+
+        chairGroup.visible = true;
+        reticle.visible = false;
+        placed = true;
+        document.getElementById("arStatus").textContent = "تم التثبيت! وجّه منتصف الشاشة لأي رقم والمسه";
       }
     }
 
-    function captureAndPlace() {
-      if (!video.videoWidth) return;
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      canvas.getContext("2d").drawImage(video, 0, 0);
-      snap.src = canvas.toDataURL("image/jpeg", 0.88);
-      snap.style.display = "block";
-      video.style.display = "none";
-      document.getElementById("liveBtn").style.display = "inline-block";
-      document.querySelectorAll(".pin").forEach((el) => el.classList.add("show"));
-      document.getElementById("status").textContent = "اسحب أي رقم لتعديله أو اضغط عليه للقراءة";
-    }
-
-    function backLive() {
-      snap.style.display = "none";
-      video.style.display = "block";
-      document.getElementById("liveBtn").style.display = "none";
-      document.querySelectorAll(".pin").forEach((el) => el.classList.remove("show", "active"));
+    function repositionChair() {
+      placed = false;
+      chairGroup.visible = false;
       closeCard();
-      document.getElementById("status").textContent = "وجّه الكاميرا ثم اضغط «تثبيت الأرقام على اللقطة»";
+      document.getElementById("arStatus").textContent = "حرّك الجوال عند قاعدة الكرسي ثم المس الشاشة";
     }
 
-    function resetPins() {
-      localStorage.removeItem(STORAGE_PINS);
-      buildPins();
-      if (snap.style.display === "block") {
-        document.querySelectorAll(".pin").forEach((el) => el.classList.add("show"));
-      }
+    function endWebXR() {
+      if (xrSession) xrSession.end();
     }
 
-    function stopCam() {
-      if (stream) stream.getTracks().forEach((t) => t.stop());
-      stage.classList.remove("active");
-      document.getElementById("startScreen").style.display = "flex";
-      closeCard();
-    }
-
-    function showPart(p) {
-      document.querySelectorAll(".pin").forEach((el) => el.classList.remove("active"));
-      document.getElementById(`pin-${p.id}`)?.classList.add("active");
-      document.getElementById("cardTitle").textContent = p.title;
-      document.getElementById("cardList").innerHTML = p.points.map((pt) => `<li>${pt}</li>`).join("");
-      document.getElementById("card").classList.add("show");
-    }
-
-    function openSpecs() {
-      document.getElementById("startScreen").style.display = "none";
-      stage.classList.add("active");
-      document.getElementById("cardTitle").textContent = SPECS.title;
-      document.getElementById("cardList").innerHTML = SPECS.points.map((pt) => `<li>${pt}</li>`).join("");
-      document.getElementById("card").classList.add("show");
+    function openCard(part) {
+      document.getElementById("cardTitle").textContent = part.title;
+      document.getElementById("cardList").innerHTML = part.points.map(p => `<li>${p}</li>`).join("");
+      document.getElementById("infoCard").classList.add("show");
     }
 
     function closeCard() {
-      document.getElementById("card").classList.remove("show");
-      document.querySelectorAll(".pin").forEach((el) => el.classList.remove("active"));
+      document.getElementById("infoCard").classList.remove("show");
+    }
+
+    function render(timestamp, frame) {
+      if (frame) {
+        const refSpace = renderer.xr.getReferenceSpace();
+        const session = renderer.xr.getSession();
+
+        if (!hitTestSourceRequested) {
+          session.requestReferenceSpace("viewer").then((viewerSpace) => {
+            session.requestHitTestSource({ space: viewerSpace }).then((source) => {
+              hitTestSource = source;
+            });
+          });
+          hitTestSourceRequested = true;
+        }
+
+        if (hitTestSource && !placed) {
+          const results = frame.getHitTestResults(hitTestSource);
+          if (results.length > 0) {
+            const pose = results[0].getPose(refSpace);
+            reticle.visible = true;
+            reticle.matrix.fromArray(pose.transform.matrix);
+            document.getElementById("arStatus").textContent = "ظهرت الحلقة الخضراء — المس الشاشة عند قاعدة الكرسي";
+          } else {
+            reticle.visible = false;
+          }
+        }
+      }
+      renderer.render(scene, camera);
     }
   </script>
 </body>
